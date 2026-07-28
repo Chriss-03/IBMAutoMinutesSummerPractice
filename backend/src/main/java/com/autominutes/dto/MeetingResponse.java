@@ -9,6 +9,7 @@ public record MeetingResponse(
         UUID id,
         String title,
         LocalDateTime meetingDateTime,
+        Integer durationMinutes,
         String description,
         ProcessingStatus processingStatus,
         boolean transcriptPresent,

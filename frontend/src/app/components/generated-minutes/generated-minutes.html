@@ -1,0 +1,145 @@
+<section class="panel result-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Output</p>
+      <h3>Generated minutes</h3>
+    </div>
+    <div class="panel-actions" *ngIf="latestResult">
+      <button class="micro-button" type="button" (click)="downloadMinutes()">Download</button>
+      <button class="micro-button" type="button" (click)="shareMinutes()">Share</button>
+      <button class="micro-button" type="button" (click)="copyMinutes()">Copy</button>
+      <span class="version-badge">v{{ latestResult.versionNumber }}</span>
+    </div>
+  </div>
+
+  <div class="empty-state" *ngIf="!latestResult && !isProcessing()">
+    <div class="empty-icon">✦</div>
+    <p>No generated minutes yet.</p>
+    <span>Save a transcript, then generate minutes.</span>
+  </div>
+
+  <div class="processing-state" *ngIf="isProcessing()">
+    <div class="pulse-ring"><span class="sparkle">✦</span></div>
+    <p>Reading transcript and shaping the minutes…</p>
+    <div class="loading-bar"><span></span></div>
+  </div>
+
+  <div class="export-feedback" *ngIf="shareMessage">{{ shareMessage }}</div>
+
+  <div class="result-content" *ngIf="latestResult && !isProcessing()">
+    <article class="summary-card">
+      <p class="eyebrow">Summary</p>
+      <h4>{{ latestResult.summary || 'Summary unavailable' }}</h4>
+    </article>
+
+    <div class="result-grid">
+      <article class="result-block" *ngIf="lines(latestResult.detailedSummary).length > 0">
+        <p class="eyebrow">Details</p>
+        <ul>
+          <li *ngFor="let line of lines(latestResult.detailedSummary)">{{ line }}</li>
+        </ul>
+      </article>
+
+      <article class="result-block" *ngIf="lines(latestResult.keyDiscussionPoints).length > 0">
+        <p class="eyebrow">Discussion points</p>
+        <ul>
+          <li *ngFor="let line of lines(latestResult.keyDiscussionPoints)">{{ line }}</li>
+        </ul>
+      </article>
+
+      <article class="result-block" *ngIf="lines(latestResult.decisions).length > 0">
+        <p class="eyebrow">Decisions</p>
+        <ul>
+          <li *ngFor="let line of lines(latestResult.decisions)">{{ line }}</li>
+        </ul>
+      </article>
+
+      <article class="result-block" *ngIf="lines(latestResult.followUpNotes).length > 0">
+        <p class="eyebrow">Follow-up notes</p>
+        <ul>
+          <li *ngFor="let line of lines(latestResult.followUpNotes)">{{ line }}</li>
+        </ul>
+      </article>
+    </div>
+
+    <section class="action-section">
+      <div class="section-title-row">
+        <div>
+          <p class="eyebrow">Next steps</p>
+          <h4>Action items</h4>
+        </div>
+        <span class="count-badge">{{ actionItems.length }}</span>
+      </div>
+
+      <div class="action-list" *ngIf="actionItems.length > 0; else noActions">
+        <article class="action-card" *ngFor="let action of actionItems; trackBy: trackById">
+          <ng-container *ngIf="editingActionId !== action.id; else editAction">
+            <div class="action-main">
+              <span class="status-dot" [ngClass]="statusClass(action.status)"></span>
+              <div>
+                <h5>{{ action.description }}</h5>
+                <p>
+                  {{ action.proposedAssignee || 'Unassigned' }}
+                  <span *ngIf="action.deadline">· {{ action.deadline | date:'MMM d, y' }}</span>
+                </p>
+              </div>
+            </div>
+            <div class="action-controls">
+              <span class="status-pill" [ngClass]="statusClass(action.status)">{{ action.status }}</span>
+              <button class="micro-button" type="button" (click)="actionEditStarted.emit(action)">Edit</button>
+            </div>
+          </ng-container>
+
+          <ng-template #editAction>
+            <div class="action-main">
+              <span class="status-dot" [ngClass]="statusClass(actionEditDraft.status)"></span>
+              <div>
+                <h5>{{ action.description }}</h5>
+                <p>{{ action.proposedAssignee || 'Unassigned' }}</p>
+              </div>
+            </div>
+            <div class="edit-grid status-edit-grid">
+              <label class="field">
+                <span>Deadline</span>
+                <input type="date" [(ngModel)]="actionEditDraft.deadline" />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select [(ngModel)]="actionEditDraft.status">
+                  <option *ngFor="let status of actionStatuses" [value]="status">{{ status }}</option>
+                </select>
+              </label>
+              <div class="action-edit-buttons">
+                <button class="soft-button" type="button" (click)="actionItemSaved.emit(action)" [disabled]="savingActionId === action.id">
+                  {{ savingActionId === action.id ? 'Saving…' : 'Save' }}
+                </button>
+                <button class="ghost-button" type="button" (click)="actionEditCanceled.emit()">Cancel</button>
+              </div>
+            </div>
+          </ng-template>
+        </article>
+      </div>
+    </section>
+
+    <section class="history-strip" *ngIf="resultHistory.length > 0">
+      <p class="eyebrow">Versions</p>
+      <div>
+        <button
+          type="button"
+          *ngFor="let result of resultHistory; trackBy: trackById"
+          [class.active]="latestResult.id === result.id"
+          (click)="historyResultSelected.emit(result)">
+          v{{ result.versionNumber }}
+        </button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<ng-template #noActions>
+  <div class="empty-state compact">
+    <div class="empty-icon">✓</div>
+    <p>No action items found.</p>
+    <span>Regenerate minutes after editing the transcript if tasks are missing.</span>
+  </div>
+</ng-template>
