@@ -1,0 +1,63 @@
+<aside class="panel meeting-list-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Library</p>
+      <h3>Meetings</h3>
+    </div>
+    <span class="count-badge">{{ filteredMeetings().length }}/{{ meetings.length }}</span>
+  </div>
+
+  <div class="list-tools" *ngIf="meetings.length > 0">
+    <label class="field">
+      <span>Search</span>
+      <input type="search" [(ngModel)]="searchTerm" placeholder="Title, status, description" />
+    </label>
+
+    <div class="list-tool-row">
+      <label class="field">
+        <span>Status</span>
+        <select [(ngModel)]="statusFilter">
+          <option *ngFor="let status of statusFilters" [value]="status">{{ status }}</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Sort</span>
+        <select [(ngModel)]="sortMode">
+          <option *ngFor="let sort of sortModes" [value]="sort.value">{{ sort.label }}</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="empty-state compact" *ngIf="!loadingMeetings && meetings.length === 0">
+    <div class="empty-icon">◇</div>
+    <p>No meetings yet.</p>
+    <span>Create one from the workspace panel.</span>
+  </div>
+
+  <div class="empty-state compact" *ngIf="!loadingMeetings && meetings.length > 0 && filteredMeetings().length === 0">
+    <div class="empty-icon">◇</div>
+    <p>No matches.</p>
+    <span>Try another search or status filter.</span>
+  </div>
+
+  <div class="meeting-scroll" *ngIf="filteredMeetings().length > 0">
+    <button
+      class="meeting-card"
+      type="button"
+      *ngFor="let meeting of filteredMeetings(); trackBy: trackById"
+      [class.active]="selectedMeeting?.id === meeting.id"
+      (click)="meetingSelected.emit(meeting)">
+      <span class="meeting-accent"></span>
+      <span class="meeting-title-row">
+        <strong>{{ meeting.title }}</strong>
+        <small class="status-pill" [ngClass]="statusClass(meeting.processingStatus)">
+          {{ isProcessing(meeting) ? 'PROCESSING' : meeting.processingStatus }}
+        </small>
+      </span>
+      <span class="meeting-meta">{{ meeting.meetingDateTime | date:'MMM d, y, HH:mm' }} · {{ meeting.durationMinutes }} min</span>
+      <span class="meeting-description">{{ meeting.description || 'No description added' }}</span>
+    </button>
+  </div>
+</aside>

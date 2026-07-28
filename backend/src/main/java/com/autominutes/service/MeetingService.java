@@ -26,6 +26,7 @@ public class MeetingService {
         Meeting meeting = new Meeting();
         meeting.setTitle(request.title());
         meeting.setMeetingDateTime(request.meetingDateTime());
+        meeting.setDurationMinutes(request.durationMinutes());
         meeting.setDescription(request.description());
         meeting.setProcessingStatus(ProcessingStatus.PENDING);
         return DtoMapper.toMeetingResponse(meetingRepository.save(meeting));
@@ -33,7 +34,7 @@ public class MeetingService {
 
     @Transactional(readOnly = true)
     public List<MeetingResponse> findAll() {
-        return meetingRepository.findAll().stream().map(DtoMapper::toMeetingResponse).toList();
+        return meetingRepository.findAllByOrderByCreatedAtDesc().stream().map(DtoMapper::toMeetingResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +47,7 @@ public class MeetingService {
         Meeting meeting = getMeeting(id);
         meeting.setTitle(request.title());
         meeting.setMeetingDateTime(request.meetingDateTime());
+        meeting.setDurationMinutes(request.durationMinutes());
         meeting.setDescription(request.description());
         return DtoMapper.toMeetingResponse(meetingRepository.save(meeting));
     }

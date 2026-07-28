@@ -1,0 +1,28 @@
+<details class="panel prompt-panel">
+  <summary>
+    <span>
+      <small class="eyebrow">Configuration</small>
+      <strong>Prompt template</strong>
+    </span>
+    <span class="summary-icon">⌄</span>
+  </summary>
+
+  <div class="prompt-body">
+    <label class="field">
+      <span>Name</span>
+      <input type="text" [(ngModel)]="promptDraft.name" />
+    </label>
+    <label class="field">
+      <span>Template</span>
+      <textarea [(ngModel)]="promptDraft.promptText" placeholder="Instructions used when generating meeting minutes"></textarea>
+    </label>
+    <label class="toggle-row">
+      <input type="checkbox" [(ngModel)]="promptDraft.active" />
+      <span>Use as active template</span>
+    </label>
+    <button class="soft-button" type="button" (click)="savePrompt.emit()" [disabled]="savingPrompt">
+      {{ savingPrompt ? 'Saving…' : 'Save template' }}
+    </button>
+  </div>
+</details>
+

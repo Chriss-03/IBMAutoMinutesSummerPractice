@@ -5,6 +5,7 @@ export interface MeetingResponse {
   id: string;
   title: string;
   meetingDateTime: string;
+  durationMinutes: number;
   description: string | null;
   processingStatus: ProcessingStatus;
   transcriptPresent: boolean;
@@ -15,6 +16,7 @@ export interface MeetingResponse {
 export interface CreateMeetingRequest {
   title: string;
   meetingDateTime: string;
+  durationMinutes: number;
   description: string;
 }
 

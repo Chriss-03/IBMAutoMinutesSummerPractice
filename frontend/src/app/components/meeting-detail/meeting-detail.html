@@ -1,0 +1,113 @@
+<section class="panel detail-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Selected meeting</p>
+      <h3>{{ selectedMeeting.title }}</h3>
+    </div>
+    <small class="status-pill" [ngClass]="statusClass(selectedMeeting.processingStatus)">
+      {{ isProcessing() ? 'PROCESSING' : selectedMeeting.processingStatus }}
+    </small>
+  </div>
+
+  <div class="subtle-loading" *ngIf="loadingDetail">
+    Refreshing meeting workspace…
+  </div>
+
+  <div class="detail-layout">
+    <div class="section-card subdued">
+      <div class="form-grid">
+        <label class="field wide">
+          <span>Title</span>
+          <input type="text" [(ngModel)]="meetingEditDraft.title" />
+        </label>
+        <label class="field">
+          <span>Date and time</span>
+          <input type="datetime-local" [(ngModel)]="meetingEditDraft.meetingDateTime" />
+        </label>
+        <label class="field">
+          <span>Duration</span>
+          <input type="number" min="1" step="5" [(ngModel)]="meetingEditDraft.durationMinutes" />
+        </label>
+        <label class="field wide">
+          <span>Description</span>
+          <input type="text" [(ngModel)]="meetingEditDraft.description" />
+        </label>
+      </div>
+
+      <div class="button-row compact-row">
+        <button class="soft-button" type="button" (click)="saveMeeting.emit()" [disabled]="savingMeeting">Save changes</button>
+        <button class="danger-button" type="button" (click)="deleteMeeting.emit()">Delete</button>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-title-row">
+        <div>
+          <p class="eyebrow">Participants</p>
+          <h4>{{ attendees.length }} people</h4>
+        </div>
+      </div>
+
+      <div class="people-row" *ngIf="attendees.length > 0">
+        <div class="person-chip" *ngFor="let attendee of attendees; trackBy: trackById">
+          <ng-container *ngIf="editingAttendeeId !== attendee.id; else editAttendee">
+            <span>{{ initials(attendee.name) }}</span>
+            <div>
+              <strong>{{ attendee.name }}</strong>
+              <small>{{ attendee.role || attendee.email || 'Participant' }}</small>
+            </div>
+            <button type="button" (click)="attendeeEditStarted.emit(attendee)" aria-label="Edit participant">Edit</button>
+            <button type="button" (click)="removeAttendee.emit(attendee)" aria-label="Remove participant">×</button>
+          </ng-container>
+
+          <ng-template #editAttendee>
+            <div class="attendee-edit-row">
+              <input type="text" [(ngModel)]="attendeeEditDraft.name" placeholder="Name" />
+              <input type="email" [(ngModel)]="attendeeEditDraft.email" placeholder="Email" />
+              <input type="text" [(ngModel)]="attendeeEditDraft.role" placeholder="Role" />
+              <button class="soft-button" type="button" (click)="saveAttendee(attendee)" [disabled]="savingAttendeeId === attendee.id">
+                {{ savingAttendeeId === attendee.id ? 'Saving...' : 'Save' }}
+              </button>
+              <button class="ghost-button" type="button" (click)="attendeeEditCanceled.emit()">Cancel</button>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+      <div class="attendee-grid single">
+        <input type="text" [(ngModel)]="attendeeDraft.name" placeholder="Name" />
+        <input type="email" [(ngModel)]="attendeeDraft.email" placeholder="Email" />
+        <input type="text" [(ngModel)]="attendeeDraft.role" placeholder="Role" />
+        <button class="micro-button" type="button" (click)="addAttendee.emit()">Add</button>
+      </div>
+    </div>
+
+    <div class="section-card transcript-editor">
+      <div class="section-title-row">
+        <div>
+          <p class="eyebrow">Transcript</p>
+          <h4>Source text</h4>
+        </div>
+        <button class="micro-button" type="button" (click)="useSampleTranscript.emit()">Use sample</button>
+      </div>
+
+      <textarea
+        [ngModel]="transcriptDraft"
+        (ngModelChange)="transcriptDraftChange.emit($event)"
+        placeholder="Paste or edit the transcript"></textarea>
+
+      <div class="button-row compact-row">
+        <button class="soft-button" type="button" (click)="saveTranscript.emit()" [disabled]="savingTranscript">
+          {{ savingTranscript ? 'Saving…' : 'Save transcript' }}
+        </button>
+        <button class="primary-button" type="button" (click)="processMeeting.emit(false)" [disabled]="isProcessing()">
+          <span class="sparkle">✦</span>
+          {{ isProcessing() ? 'Generating…' : 'Generate minutes' }}
+        </button>
+        <button class="ghost-button" type="button" (click)="processMeeting.emit(true)" [disabled]="isProcessing() || !canRegenerate">
+          Regenerate
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

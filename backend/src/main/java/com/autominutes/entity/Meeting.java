@@ -2,6 +2,7 @@ package com.autominutes.entity;
 
 import com.autominutes.enums.ProcessingStatus;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -23,6 +24,10 @@ public class Meeting {
     @NotNull
     @Column(nullable = false)
     private LocalDateTime meetingDateTime;
+
+    @Min(1)
+    @Column(nullable = false, columnDefinition = "integer default 60")
+    private Integer durationMinutes = 60;
 
     @Column(length = 1000)
     private String description;
@@ -57,6 +62,9 @@ public class Meeting {
         if (processingStatus == null) {
             processingStatus = ProcessingStatus.PENDING;
         }
+        if (durationMinutes == null) {
+            durationMinutes = 60;
+        }
     }
 
     @PreUpdate
@@ -86,6 +94,14 @@ public class Meeting {
 
     public void setMeetingDateTime(LocalDateTime meetingDateTime) {
         this.meetingDateTime = meetingDateTime;
+    }
+
+    public Integer getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        this.durationMinutes = durationMinutes;
     }
 
     public String getDescription() {

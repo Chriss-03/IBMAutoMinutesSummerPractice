@@ -14,6 +14,7 @@ public final class DtoMapper {
                 meeting.getId(),
                 meeting.getTitle(),
                 meeting.getMeetingDateTime(),
+                meeting.getDurationMinutes(),
                 meeting.getDescription(),
                 meeting.getProcessingStatus(),
                 meeting.getTranscript() != null,

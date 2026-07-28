@@ -1,8 +1,30 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { firstValueFrom, timeout } from 'rxjs';
+import { GeneratedMinutesComponent } from './components/generated-minutes/generated-minutes';
+import { HeroComponent } from './components/hero/hero';
+import { MeetingComposerComponent } from './components/meeting-composer/meeting-composer';
+import { MeetingDetailComponent } from './components/meeting-detail/meeting-detail';
+import { MeetingListComponent } from './components/meeting-list/meeting-list';
+import { MessageStackComponent } from './components/message-stack/message-stack';
+import { PromptTemplateComponent } from './components/prompt-template/prompt-template';
+import {
+  ACTION_STATUSES,
+  ActionItemEditDraft,
+  AttendeeEditDraft,
+  MeetingDraft,
+  MeetingEditDraft,
+  PromptTemplateDraft,
+  SAMPLE_TRANSCRIPT,
+  createEmptyActionEditDraft,
+  createEmptyAttendeeEditDraft,
+  createEmptyAttendeeDraft,
+  createEmptyMeetingDraft,
+  createEmptyMeetingEditDraft,
+  createEmptyPromptDraft,
+  toDateTimeLocal
+} from './models/app-drafts';
 import {
   AIResultResponse,
   ActionItemResponse,
@@ -12,53 +34,36 @@ import {
   CreateMeetingRequest,
   ErrorResponse,
   MeetingResponse,
-  ProcessingStatus,
   PromptTemplateRequest,
   PromptTemplateResponse,
   UpdateActionItemRequest,
+  UpdateAttendeeRequest,
   UpdateMeetingRequest
 } from './models/autominutes.models';
 import { AutominutesApiService } from './services/autominutes-api.service';
-
-interface MeetingDraft {
-  title: string;
-  meetingDateTime: string;
-  description: string;
-  transcript: string;
-  attendees: CreateAttendeeRequest[];
-}
-
-interface MeetingEditDraft {
-  title: string;
-  meetingDateTime: string;
-  description: string;
-}
-
-interface ActionItemEditDraft {
-  description: string;
-  proposedAssignee: string;
-  deadline: string;
-  status: ActionItemStatus;
-}
-
-interface PromptTemplateDraft {
-  id: string | null;
-  name: string;
-  promptText: string;
-  active: boolean;
-}
+import { timeValue } from './utils/meeting-ui';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule,
+    GeneratedMinutesComponent,
+    HeroComponent,
+    MeetingComposerComponent,
+    MeetingDetailComponent,
+    MeetingListComponent,
+    MessageStackComponent,
+    PromptTemplateComponent
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App implements OnInit {
   private readonly api = inject(AutominutesApiService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  readonly actionStatuses: ActionItemStatus[] = ['OPEN', 'IN_PROGRESS', 'DONE', 'UNKNOWN'];
-  readonly sampleTranscript = 'Andrei: We need the AutoMinutes dashboard ready by Friday.\nTony: I will finish the frontend meeting form and connect it to the backend by Thursday.\nIoana: I will test the transcript upload flow tomorrow.\nAndrei: Decision: we will demo the app next Monday if QA passes.\nTony: I also need to display the generated summary and action items in the frontend.\nAndrei: Good. Tony, please finish the frontend integration by Friday.\nIoana: I will send the QA report by Monday morning.';
+  readonly actionStatuses: ActionItemStatus[] = ACTION_STATUSES;
+  readonly sampleTranscript = SAMPLE_TRANSCRIPT;
 
   meetings: MeetingResponse[] = [];
   attendees: AttendeeResponse[] = [];
@@ -69,17 +74,20 @@ export class App implements OnInit {
   latestResult: AIResultResponse | null = null;
   activePrompt: PromptTemplateResponse | null = null;
 
-  meetingDraft: MeetingDraft = this.createEmptyMeetingDraft();
-  meetingEditDraft: MeetingEditDraft = this.createEmptyMeetingEditDraft();
-  attendeeDraft: CreateAttendeeRequest = this.createEmptyAttendeeDraft();
-  actionEditDraft: ActionItemEditDraft = this.createEmptyActionEditDraft();
-  promptDraft: PromptTemplateDraft = this.createEmptyPromptDraft();
+  meetingDraft: MeetingDraft = createEmptyMeetingDraft();
+  meetingEditDraft: MeetingEditDraft = createEmptyMeetingEditDraft();
+  attendeeDraft: CreateAttendeeRequest = createEmptyAttendeeDraft();
+  attendeeEditDraft: AttendeeEditDraft = createEmptyAttendeeEditDraft();
+  actionEditDraft: ActionItemEditDraft = createEmptyActionEditDraft();
+  promptDraft: PromptTemplateDraft = createEmptyPromptDraft();
   transcriptDraft = '';
 
   loadingMeetings = false;
   loadingDetail = false;
   savingMeeting = false;
   savingTranscript = false;
+  savingAttendeeId: string | null = null;
+  editingAttendeeId: string | null = null;
   processingMeetingId: string | null = null;
   savingActionId: string | null = null;
   editingActionId: string | null = null;
@@ -95,26 +103,32 @@ export class App implements OnInit {
   async loadMeetings(): Promise<void> {
     this.loadingMeetings = true;
     this.errorMessage = '';
+    this.refreshView();
 
     try {
       const meetings = await firstValueFrom(this.api.getMeetings());
-      this.meetings = meetings.sort((a, b) => this.timeValue(b.createdAt) - this.timeValue(a.createdAt));
-
-      if (!this.selectedMeeting && this.meetings.length > 0) {
-        await this.selectMeeting(this.meetings[0]);
-      }
+      this.meetings = meetings.sort((a, b) => timeValue(b.createdAt) - timeValue(a.createdAt));
 
       if (this.selectedMeeting) {
         const refreshed = this.meetings.find((meeting) => meeting.id === this.selectedMeeting?.id);
+
         if (refreshed) {
           this.selectedMeeting = refreshed;
           this.syncMeetingEditDraft(refreshed);
+        } else {
+          this.clearSelectedMeeting();
+          if (this.meetings.length > 0) {
+            await this.selectMeeting(this.meetings[0]);
+          }
         }
+      } else if (this.meetings.length > 0) {
+        await this.selectMeeting(this.meetings[0]);
       }
     } catch (error) {
       this.errorMessage = this.formatError(error, 'Could not load meetings. Check that the backend is running on port 8080.');
     } finally {
       this.loadingMeetings = false;
+      this.refreshView();
     }
   }
 
@@ -127,6 +141,7 @@ export class App implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.editingActionId = null;
+    this.editingAttendeeId = null;
 
     this.attendees = [];
     this.transcriptDraft = '';
@@ -146,10 +161,15 @@ export class App implements OnInit {
       if (this.selectedMeeting?.id === meetingId) {
         this.loadingDetail = false;
       }
+      this.refreshView();
     }
   }
 
   async createMeeting(processAfterCreate: boolean): Promise<void> {
+    if (this.savingMeeting || this.processingMeetingId) {
+      return;
+    }
+
     if (!this.meetingDraft.title.trim()) {
       this.errorMessage = 'Meeting title is required.';
       return;
@@ -160,6 +180,11 @@ export class App implements OnInit {
       return;
     }
 
+    if (!this.meetingDraft.durationMinutes || this.meetingDraft.durationMinutes < 1) {
+      this.errorMessage = 'Meeting duration must be at least 1 minute.';
+      return;
+    }
+
     this.savingMeeting = true;
     this.errorMessage = '';
     this.successMessage = '';
@@ -167,6 +192,7 @@ export class App implements OnInit {
     const request: CreateMeetingRequest = {
       title: this.meetingDraft.title.trim(),
       meetingDateTime: this.meetingDraft.meetingDateTime,
+      durationMinutes: this.meetingDraft.durationMinutes,
       description: this.meetingDraft.description.trim()
     };
 
@@ -196,11 +222,12 @@ export class App implements OnInit {
         this.successMessage = 'Meeting saved.';
       }
 
-      this.meetingDraft = this.createEmptyMeetingDraft();
+      this.meetingDraft = createEmptyMeetingDraft();
     } catch (error) {
       this.errorMessage = this.formatError(error, 'Could not create the meeting.');
     } finally {
       this.savingMeeting = false;
+      this.refreshView();
     }
   }
 
@@ -214,9 +241,15 @@ export class App implements OnInit {
       return;
     }
 
+    if (!this.meetingEditDraft.durationMinutes || this.meetingEditDraft.durationMinutes < 1) {
+      this.errorMessage = 'Meeting duration must be at least 1 minute.';
+      return;
+    }
+
     const request: UpdateMeetingRequest = {
       title: this.meetingEditDraft.title.trim(),
       meetingDateTime: this.meetingEditDraft.meetingDateTime,
+      durationMinutes: this.meetingEditDraft.durationMinutes,
       description: this.meetingEditDraft.description.trim()
     };
 
@@ -262,7 +295,7 @@ export class App implements OnInit {
   }
 
   addDraftAttendee(): void {
-    this.meetingDraft.attendees.push(this.createEmptyAttendeeDraft());
+    this.meetingDraft.attendees.push(createEmptyAttendeeDraft());
   }
 
   removeDraftAttendee(index: number): void {
@@ -298,7 +331,7 @@ export class App implements OnInit {
       }));
 
       this.attendees = [...this.attendees, attendee];
-      this.attendeeDraft = this.createEmptyAttendeeDraft();
+      this.attendeeDraft = createEmptyAttendeeDraft();
       this.successMessage = 'Participant added.';
     } catch (error) {
       this.errorMessage = this.formatError(error, 'Could not add the participant.');
@@ -315,6 +348,49 @@ export class App implements OnInit {
       this.successMessage = 'Participant removed.';
     } catch (error) {
       this.errorMessage = this.formatError(error, 'Could not remove the participant.');
+    }
+  }
+
+  beginEditAttendee(attendee: AttendeeResponse): void {
+    this.editingAttendeeId = attendee.id;
+    this.attendeeEditDraft = {
+      name: attendee.name,
+      email: attendee.email ?? '',
+      role: attendee.role ?? ''
+    };
+  }
+
+  cancelEditAttendee(): void {
+    this.editingAttendeeId = null;
+    this.attendeeEditDraft = createEmptyAttendeeEditDraft();
+  }
+
+  async saveAttendeeEdit(payload: { attendee: AttendeeResponse; request: UpdateAttendeeRequest }): Promise<void> {
+    const request: UpdateAttendeeRequest = {
+      name: payload.request.name.trim(),
+      email: payload.request.email.trim(),
+      role: payload.request.role.trim()
+    };
+
+    if (!request.name) {
+      this.errorMessage = 'Participant name is required.';
+      return;
+    }
+
+    this.savingAttendeeId = payload.attendee.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+
+    try {
+      const updated = await firstValueFrom(this.api.updateAttendee(payload.attendee.id, request));
+      this.attendees = this.attendees.map((attendee) => attendee.id === updated.id ? updated : attendee);
+      this.cancelEditAttendee();
+      this.successMessage = 'Participant updated.';
+    } catch (error) {
+      this.errorMessage = this.formatError(error, 'Could not update the participant.');
+    } finally {
+      this.savingAttendeeId = null;
+      this.refreshView();
     }
   }
 
@@ -340,6 +416,7 @@ export class App implements OnInit {
       this.errorMessage = this.formatError(error, 'Could not save the transcript.');
     } finally {
       this.savingTranscript = false;
+      this.refreshView();
     }
   }
 
@@ -358,11 +435,14 @@ export class App implements OnInit {
     this.successMessage = '';
 
     try {
-      await firstValueFrom(this.api.saveTranscript(this.selectedMeeting.id, { content: this.transcriptDraft.trim() }));
+      await firstValueFrom(
+        this.api.saveTranscript(this.selectedMeeting.id, { content: this.transcriptDraft.trim() }).pipe(timeout(30000))
+      );
       const result = await firstValueFrom(
-        reprocess
+        (reprocess
           ? this.api.reprocessMeeting(this.selectedMeeting.id)
           : this.api.processMeeting(this.selectedMeeting.id)
+        ).pipe(timeout(120000))
       );
 
       this.latestResult = result;
@@ -371,10 +451,15 @@ export class App implements OnInit {
       await this.refreshResultHistory();
       this.successMessage = reprocess ? 'Minutes regenerated.' : 'Minutes generated.';
     } catch (error) {
-      this.errorMessage = this.formatError(error, 'Could not generate minutes. Check the backend and local model.');
       await this.refreshSelectedMeeting();
+      await this.refreshResultHistory();
+      await this.loadLatestResultForSelectedMeeting();
+      this.errorMessage = this.latestResult
+        ? 'Minutes were generated, but the browser lost the final response. Refreshed from saved results.'
+        : this.formatError(error, 'Could not generate minutes. Check the backend and local model.');
     } finally {
       this.processingMeetingId = null;
+      this.refreshView();
     }
   }
 
@@ -384,46 +469,6 @@ export class App implements OnInit {
     }
 
     await this.loadResultHistoryForMeeting(this.selectedMeeting.id);
-  }
-
-  private async loadAttendeesForMeeting(meetingId: string): Promise<void> {
-    const attendees = await this.safeLoad(firstValueFrom(this.api.getAttendees(meetingId)), []);
-
-    if (this.selectedMeeting?.id === meetingId) {
-      this.attendees = attendees;
-    }
-  }
-
-  private async loadTranscriptForMeeting(meetingId: string): Promise<void> {
-    const transcript = await this.safeLoad(firstValueFrom(this.api.getTranscript(meetingId)), null);
-
-    if (this.selectedMeeting?.id === meetingId) {
-      this.transcriptDraft = transcript?.content ?? '';
-    }
-  }
-
-  private async loadLatestResultForMeeting(meetingId: string): Promise<void> {
-    const latest = await this.safeLoad(firstValueFrom(this.api.getLatestResult(meetingId)), null);
-
-    if (this.selectedMeeting?.id === meetingId) {
-      this.latestResult = latest;
-    }
-  }
-
-  private async loadResultHistoryForMeeting(meetingId: string): Promise<void> {
-    const history = await this.safeLoad(firstValueFrom(this.api.getResultHistory(meetingId)), []);
-
-    if (this.selectedMeeting?.id === meetingId) {
-      this.resultHistory = history.sort((a, b) => b.versionNumber - a.versionNumber);
-    }
-  }
-
-  private async loadActionItemsForMeeting(meetingId: string): Promise<void> {
-    const actionItems = await this.safeLoad(firstValueFrom(this.api.getActionItems(meetingId)), []);
-
-    if (this.selectedMeeting?.id === meetingId) {
-      this.actionItems = actionItems;
-    }
   }
 
   showHistoryResult(result: AIResultResponse): void {
@@ -443,13 +488,14 @@ export class App implements OnInit {
 
   cancelEditAction(): void {
     this.editingActionId = null;
-    this.actionEditDraft = this.createEmptyActionEditDraft();
+    this.editingAttendeeId = null;
+    this.actionEditDraft = createEmptyActionEditDraft();
   }
 
   async saveActionItem(actionItem: ActionItemResponse): Promise<void> {
     const request: UpdateActionItemRequest = {
-      description: this.actionEditDraft.description.trim(),
-      proposedAssignee: this.actionEditDraft.proposedAssignee.trim(),
+      description: actionItem.description,
+      proposedAssignee: actionItem.proposedAssignee ?? '',
       deadline: this.actionEditDraft.deadline || null,
       status: this.actionEditDraft.status
     };
@@ -480,6 +526,7 @@ export class App implements OnInit {
       this.errorMessage = this.formatError(error, 'Could not update the action item.');
     } finally {
       this.savingActionId = null;
+      this.refreshView();
     }
   }
 
@@ -528,33 +575,13 @@ export class App implements OnInit {
       this.errorMessage = this.formatError(error, 'Could not save the prompt template.');
     } finally {
       this.savingPrompt = false;
+      this.refreshView();
     }
   }
 
   isProcessing(meeting?: MeetingResponse | null): boolean {
     const meetingId = meeting?.id ?? this.selectedMeeting?.id;
     return Boolean(meetingId && this.processingMeetingId === meetingId);
-  }
-
-  statusClass(status: ProcessingStatus | ActionItemStatus | string | null | undefined): string {
-    return (status ?? 'pending').toLowerCase().replace('_', '-');
-  }
-
-  initials(value: string | null | undefined): string {
-    const words = (value ?? '').trim().split(/\s+/).filter(Boolean);
-
-    if (words.length === 0) {
-      return 'AM';
-    }
-
-    return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join('');
-  }
-
-  lines(value: string | null | undefined): string[] {
-    return (value ?? '')
-      .split(/\n|•|;/)
-      .map((line) => line.trim())
-      .filter(Boolean);
   }
 
   openActionCount(): number {
@@ -565,12 +592,53 @@ export class App implements OnInit {
     return this.actionItems.filter((item) => item.status === 'DONE').length;
   }
 
-  trackById(_: number, item: { id: string }): string {
-    return item.id;
+  private async loadAttendeesForMeeting(meetingId: string): Promise<void> {
+    const attendees = await this.safeLoad(firstValueFrom(this.api.getAttendees(meetingId)), []);
+
+    if (this.selectedMeeting?.id === meetingId) {
+      this.attendees = attendees;
+    }
   }
 
-  trackByIndex(index: number): number {
-    return index;
+  private async loadTranscriptForMeeting(meetingId: string): Promise<void> {
+    const transcript = await this.safeLoad(firstValueFrom(this.api.getTranscript(meetingId)), null);
+
+    if (this.selectedMeeting?.id === meetingId) {
+      this.transcriptDraft = transcript?.content ?? '';
+    }
+  }
+
+  private async loadLatestResultForMeeting(meetingId: string): Promise<void> {
+    const latest = await this.safeLoad(firstValueFrom(this.api.getLatestResult(meetingId)), null);
+
+    if (this.selectedMeeting?.id === meetingId) {
+      this.latestResult = latest;
+      this.actionItems = latest?.actionItems ?? this.actionItems;
+    }
+  }
+
+  private async loadLatestResultForSelectedMeeting(): Promise<void> {
+    if (!this.selectedMeeting) {
+      return;
+    }
+
+    await this.loadLatestResultForMeeting(this.selectedMeeting.id);
+  }
+
+  private async loadResultHistoryForMeeting(meetingId: string): Promise<void> {
+    const history = await this.safeLoad(firstValueFrom(this.api.getResultHistory(meetingId)), []);
+
+    if (this.selectedMeeting?.id === meetingId) {
+      this.resultHistory = history.sort((a, b) => b.versionNumber - a.versionNumber);
+    }
+  }
+
+  private async loadActionItemsForMeeting(meetingId: string): Promise<void> {
+    const actionItems = await this.safeLoad(firstValueFrom(this.api.getActionItems(meetingId)), []);
+
+    if (this.selectedMeeting?.id === meetingId) {
+      this.actionItems = actionItems;
+    }
   }
 
   private async refreshSelectedMeeting(): Promise<void> {
@@ -585,66 +653,24 @@ export class App implements OnInit {
     }
   }
 
-  private createEmptyMeetingDraft(): MeetingDraft {
-    return {
-      title: '',
-      meetingDateTime: this.defaultDateTimeLocal(),
-      description: '',
-      transcript: '',
-      attendees: [this.createEmptyAttendeeDraft()]
-    };
-  }
-
-  private createEmptyMeetingEditDraft(): MeetingEditDraft {
-    return {
-      title: '',
-      meetingDateTime: this.defaultDateTimeLocal(),
-      description: ''
-    };
-  }
-
-  private createEmptyAttendeeDraft(): CreateAttendeeRequest {
-    return { name: '', email: '', role: '' };
-  }
-
-  private createEmptyActionEditDraft(): ActionItemEditDraft {
-    return {
-      description: '',
-      proposedAssignee: '',
-      deadline: '',
-      status: 'OPEN'
-    };
-  }
-
-  private createEmptyPromptDraft(): PromptTemplateDraft {
-    return {
-      id: null,
-      name: 'Meeting minutes extractor',
-      promptText: '',
-      active: true
-    };
+  private clearSelectedMeeting(): void {
+    this.selectedMeeting = null;
+    this.latestResult = null;
+    this.attendees = [];
+    this.actionItems = [];
+    this.resultHistory = [];
+    this.transcriptDraft = '';
+    this.editingActionId = null;
+    this.editingAttendeeId = null;
   }
 
   private syncMeetingEditDraft(meeting: MeetingResponse): void {
     this.meetingEditDraft = {
       title: meeting.title,
-      meetingDateTime: this.toDateTimeLocal(meeting.meetingDateTime),
+      meetingDateTime: toDateTimeLocal(meeting.meetingDateTime),
+      durationMinutes: meeting.durationMinutes,
       description: meeting.description ?? ''
     };
-  }
-
-  private defaultDateTimeLocal(): string {
-    const date = new Date();
-    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-    return date.toISOString().slice(0, 16);
-  }
-
-  private toDateTimeLocal(value: string): string {
-    return value?.slice(0, 16) ?? this.defaultDateTimeLocal();
-  }
-
-  private timeValue(value: string): number {
-    return new Date(value).getTime() || 0;
   }
 
   private async safeLoad<T>(promise: Promise<T>, fallback: T): Promise<T> {
@@ -653,6 +679,10 @@ export class App implements OnInit {
     } catch {
       return fallback;
     }
+  }
+
+  private refreshView(): void {
+    this.cdr.detectChanges();
   }
 
   private formatError(error: unknown, fallback: string): string {

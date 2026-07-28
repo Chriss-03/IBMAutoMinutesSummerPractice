@@ -1,0 +1,57 @@
+<header class="hero">
+  <nav class="topbar">
+    <div class="brand-mark">AM</div>
+    <div>
+      <p class="eyebrow">Meeting intelligence workspace</p>
+      <h1>AutoMinutes</h1>
+    </div>
+    <div class="topbar-spacer"></div>
+    <button class="ghost-button" type="button" (click)="refreshMeetings.emit()" [disabled]="loadingMeetings">
+      {{ loadingMeetings ? 'Refreshing…' : 'Refresh' }}
+    </button>
+    <div class="connection-pill" [class.offline]="hasError">
+      <span></span>
+      {{ hasError ? 'Needs attention' : 'Workspace online' }}
+    </div>
+  </nav>
+
+  <section class="hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Capture. Distill. Follow through.</p>
+      <h2>Turn raw meeting transcripts into clean minutes and trackable outcomes.</h2>
+      <p class="hero-text">
+        Create a meeting, add participants, paste the transcript, then generate summaries, decisions and action items from one place.
+      </p>
+      <div class="hero-actions">
+        <button class="primary-button" type="button" (click)="createMeeting.emit(true)" [disabled]="savingMeeting || processing">
+          <span class="sparkle">✦</span>
+          {{ savingMeeting || processing ? 'Working…' : 'Create and generate' }}
+        </button>
+        <button class="soft-button" type="button" (click)="createMeeting.emit(false)" [disabled]="savingMeeting">
+          Save meeting only
+        </button>
+      </div>
+    </div>
+
+    <div class="signal-card">
+      <div class="signal-orbit">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div>
+        <p class="signal-number">{{ meetingsCount }}</p>
+        <p class="signal-label">registered meetings</p>
+      </div>
+      <div>
+        <p class="signal-number">{{ openActionCount }}</p>
+        <p class="signal-label">open actions</p>
+      </div>
+      <div>
+        <p class="signal-number">{{ completedActionCount }}</p>
+        <p class="signal-label">completed actions</p>
+      </div>
+    </div>
+  </section>
+</header>
+

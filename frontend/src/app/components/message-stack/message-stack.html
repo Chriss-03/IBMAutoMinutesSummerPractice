@@ -1,0 +1,5 @@
+<section class="message-stack" *ngIf="errorMessage || successMessage">
+  <div class="notice error" *ngIf="errorMessage">{{ errorMessage }}</div>
+  <div class="notice success" *ngIf="successMessage">{{ successMessage }}</div>
+</section>
+
