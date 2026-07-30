@@ -82,6 +82,8 @@ export class App implements OnInit {
   promptDraft: PromptTemplateDraft = createEmptyPromptDraft();
   transcriptDraft = '';
 
+  activePage: 'create' | 'meetings' | 'prompt' = 'create';
+  
   loadingMeetings = false;
   loadingDetail = false;
   savingMeeting = false;
@@ -578,6 +580,8 @@ export class App implements OnInit {
       this.refreshView();
     }
   }
+
+  
 
   isProcessing(meeting?: MeetingResponse | null): boolean {
     const meetingId = meeting?.id ?? this.selectedMeeting?.id;

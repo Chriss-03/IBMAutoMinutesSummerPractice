@@ -13,16 +13,43 @@
 
   <app-message-stack [errorMessage]="errorMessage" [successMessage]="successMessage"></app-message-stack>
 
+  <header class = "page-tabs">
+    <button
+    type = "button"
+    [class.active] = "activePage === 'create'"
+    class = "page-tab"
+    (click) = "activePage = 'create'">
+      Create Meeting
+    </button>
+
+    <button
+    type = "button"
+    [class.active] = "activePage === 'meetings'"
+    class = "page-tab"
+    (click) = "activePage = 'meetings'">
+     Meetings
+    </button>
+
+    <button
+    type = "button"
+    [class.active] = "activePage === 'prompt'"
+    class = "page-tab"
+    (click) = "activePage = 'prompt'">
+    Prompt Template
+    </button>
+  </header>
+  
+<!--  MAIN                     MAIN                           MAIN  -->
   <main class="workspace">
-    <app-meeting-list
+    <!-- <app-meeting-list
       [meetings]="meetings"
       [selectedMeeting]="selectedMeeting"
       [loadingMeetings]="loadingMeetings"
       [processingMeetingId]="processingMeetingId"
       (meetingSelected)="selectMeeting($event)">
-    </app-meeting-list>
+    </app-meeting-list> -->
 
-    <app-meeting-composer
+    <!-- <app-meeting-composer
       [meetingDraft]="meetingDraft"
       [savingMeeting]="savingMeeting"
       [processing]="isProcessing()"
@@ -30,10 +57,79 @@
       (addDraftAttendee)="addDraftAttendee()"
       (removeDraftAttendee)="removeDraftAttendee($event)"
       (createMeeting)="createMeeting($event)">
-    </app-meeting-composer>
+    </app-meeting-composer> -->
 
-    <section class="detail-column">
-      <app-meeting-detail
+    <section *ngIf="activePage === 'create'" class="page-section">
+      <app-meeting-composer
+        [meetingDraft]="meetingDraft"
+        [savingMeeting]="savingMeeting"
+        [processing]="isProcessing()"
+        (useSampleTranscript)="useSampleTranscript()"
+        (addDraftAttendee)="addDraftAttendee()"
+        (removeDraftAttendee)="removeDraftAttendee($event)"
+        (createMeeting)="createMeeting($event)">
+      </app-meeting-composer>
+    </section>
+
+    <section *ngIf="activePage === 'meetings'" class="page-section meetings-page">
+      <app-meeting-list
+        [meetings]="meetings"
+        [selectedMeeting]="selectedMeeting"
+        [loadingMeetings]="loadingMeetings"
+        [processingMeetingId]="processingMeetingId"
+        (meetingSelected)="selectMeeting($event)">
+      </app-meeting-list>
+
+      <section class="detail-column">
+        <app-meeting-detail
+          *ngIf="selectedMeeting; else noSelection"
+          [selectedMeeting]="selectedMeeting"
+          [meetingEditDraft]="meetingEditDraft"
+          [attendees]="attendees"
+          [attendeeDraft]="attendeeDraft"
+          [attendeeEditDraft]="attendeeEditDraft"
+          [transcriptDraft]="transcriptDraft"
+          [loadingDetail]="loadingDetail"
+          [savingMeeting]="savingMeeting"
+          [savingTranscript]="savingTranscript"
+          [editingAttendeeId]="editingAttendeeId"
+          [savingAttendeeId]="savingAttendeeId"
+          [processingMeetingId]="processingMeetingId"
+          [canRegenerate]="!!latestResult"
+          (saveMeeting)="saveSelectedMeeting()"
+          (deleteMeeting)="deleteSelectedMeeting()"
+          (removeAttendee)="removeAttendee($event)"
+          (attendeeEditStarted)="beginEditAttendee($event)"
+          (attendeeEditCanceled)="cancelEditAttendee()"
+          (attendeeSaved)="saveAttendeeEdit($event)"
+          (addAttendee)="addAttendeeToSelectedMeeting()"
+          (useSampleTranscript)="useSampleForSelectedTranscript()"
+          (transcriptDraftChange)="transcriptDraft = $event"
+          (saveTranscript)="saveTranscript()"
+          (processMeeting)="processSelectedMeeting($event)">
+        </app-meeting-detail>
+
+        <app-generated-minutes
+          *ngIf="selectedMeeting"
+          [selectedMeeting]="selectedMeeting"
+          [latestResult]="latestResult"
+          [actionItems]="actionItems"
+          [resultHistory]="resultHistory"
+          [actionStatuses]="actionStatuses"
+          [editingActionId]="editingActionId"
+          [actionEditDraft]="actionEditDraft"
+          [savingActionId]="savingActionId"
+          [processingMeetingId]="processingMeetingId"
+          (historyResultSelected)="showHistoryResult($event)"
+          (actionEditStarted)="beginEditAction($event)"
+          (actionEditCanceled)="cancelEditAction()"
+          (actionItemSaved)="saveActionItem($event)">
+        </app-generated-minutes>
+      </section>
+    </section>
+
+    <!--<section class="detail-column">
+       <app-meeting-detail
         *ngIf="selectedMeeting; else noSelection"
         [selectedMeeting]="selectedMeeting"
         [meetingEditDraft]="meetingEditDraft"
@@ -76,8 +172,16 @@
         (actionEditStarted)="beginEditAction($event)"
         (actionEditCanceled)="cancelEditAction()"
         (actionItemSaved)="saveActionItem($event)">
-      </app-generated-minutes>
+      </app-generated-minutes> 
 
+      <app-prompt-template
+        [promptDraft]="promptDraft"
+        [savingPrompt]="savingPrompt"
+        (savePrompt)="savePromptTemplate()">
+      </app-prompt-template>
+    </section>-->
+
+    <section *ngIf="activePage === 'prompt'" class="page-section">
       <app-prompt-template
         [promptDraft]="promptDraft"
         [savingPrompt]="savingPrompt"
